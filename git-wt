@@ -5,16 +5,94 @@ set -e
 function usage() {
   cat <<EOF
 Usage:
-  git wt
+  git wt l
+  git wt a <branch>
 
-Description:
-  Lists all git worktrees.
+Commands:
+  l, list    List git worktrees
+  a, add     Add a worktree for a branch at a sibling directory
+
+Options:
+  -h, --help  Show this help message
 EOF
 }
 
-if [ $# -ne 0 ]; then
+function usage_list() {
+  cat <<EOF
+Usage:
+  git wt l [-h|--help]
+
+Description:
+  List all git worktrees.
+EOF
+}
+
+function usage_add() {
+  cat <<EOF
+Usage:
+  git wt a [-h|--help] <branch>
+
+Description:
+  Add a worktree for the given branch.
+  The directory is created beside the repository as:
+    {repo-name}-{branch-with-slashes-replaced-by-dashes}
+EOF
+}
+
+if [ $# -eq 0 ]; then
   usage
   exit 1
 fi
 
-git worktree list
+subcommand="$1"
+shift || true
+
+case "$subcommand" in
+  l | list)
+    if [ $# -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+      usage_list
+      exit 0
+    fi
+
+    if [ $# -ne 0 ]; then
+      usage
+      exit 1
+    fi
+
+    git worktree list
+    ;;
+
+  a | add)
+    if [ $# -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+      usage_add
+      exit 0
+    fi
+
+    if [ $# -ne 1 ]; then
+      usage_add
+      exit 1
+    fi
+
+    branch="$1"
+    repo_root="$(git-root 2>/dev/null || git rev-parse --show-toplevel)"
+    repo_name="$(basename "$repo_root")"
+    normalized_branch="${branch//\//-}"
+    target_dir="$(dirname "$repo_root")/${repo_name}-${normalized_branch}"
+
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+      git worktree add "$target_dir" "$branch"
+    else
+      git worktree add -b "$branch" "$target_dir" main
+    fi
+    ;;
+
+  -h | --help)
+    usage
+    exit 0
+    ;;
+
+  *)
+    usage
+    exit 1
+    ;;
+ esac
