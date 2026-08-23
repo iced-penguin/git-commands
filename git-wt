@@ -7,10 +7,12 @@ function usage() {
 Usage:
   git wt l
   git wt a <branch>
+  git wt s
 
 Commands:
   l, list    List git worktrees
   a, add     Add a worktree for a branch at a sibling directory
+  s, select  Interactively select a worktree and print its path
 
 Options:
   -h, --help  Show this help message
@@ -36,6 +38,16 @@ Description:
   Add a worktree for the given branch.
   The directory is created beside the repository as:
     {repo-name}-{branch-with-slashes-replaced-by-dashes}
+EOF
+}
+
+function usage_select() {
+  cat <<EOF
+Usage:
+  git wt s [-h|--help]
+
+Description:
+  Interactively select a git worktree and print its path.
 EOF
 }
 
@@ -84,6 +96,24 @@ case "$subcommand" in
     else
       git worktree add -b "$branch" "$target_dir" main
     fi
+    ;;
+
+  s | select)
+    if [ $# -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+      usage_select
+      exit 0
+    fi
+
+    if [ $# -ne 0 ]; then
+      usage
+      exit 1
+    fi
+
+    git worktree list | fzf \
+      --border \
+      --layout=reverse \
+      --cycle \
+      | awk '{print $1}'
     ;;
 
   -h | --help)
