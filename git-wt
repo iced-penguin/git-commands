@@ -161,7 +161,7 @@ case "$subcommand" in
       exit 1
     fi
 
-    git worktree list | fzf \
+    list_worktrees | fzf \
       --border \
       --layout=reverse \
       --cycle \
