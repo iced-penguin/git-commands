@@ -51,6 +51,58 @@ Description:
 EOF
 }
 
+function git_worktree_has_changes() {
+  local worktree_dir="$1"
+  git -C "$worktree_dir" status --porcelain --untracked-files=normal --ignore-submodules=all | grep -q .
+}
+
+function print_worktree_entry() {
+  local worktree_dir="$1"
+  local branch="$2"
+  local marker=""
+
+  if [ -n "$branch" ]; then
+    branch="${branch#refs/heads/}"
+    if git_worktree_has_changes "$worktree_dir"; then
+      marker="*"
+    fi
+    printf '%s [%s%s]\n' "$worktree_dir" "$branch" "$marker"
+  else
+    printf '%s\n' "$worktree_dir"
+  fi
+}
+
+function list_worktrees() {
+  local worktree_dir=""
+  local branch=""
+
+  while IFS= read -r line; do
+    case "$line" in
+      worktree\ *)
+        if [ -n "$worktree_dir" ] && [ -n "$branch" ]; then
+          print_worktree_entry "$worktree_dir" "$branch"
+        fi
+        worktree_dir="${line#worktree }"
+        branch=""
+        ;;
+      branch\ *)
+        branch="${line#branch }"
+        ;;
+      "")
+        if [ -n "$worktree_dir" ] && [ -n "$branch" ]; then
+          print_worktree_entry "$worktree_dir" "$branch"
+          worktree_dir=""
+          branch=""
+        fi
+        ;;
+    esac
+  done < <(git worktree list --porcelain)
+
+  if [ -n "$worktree_dir" ] && [ -n "$branch" ]; then
+    print_worktree_entry "$worktree_dir" "$branch"
+  fi
+}
+
 if [ $# -eq 0 ]; then
   usage
   exit 1
@@ -71,7 +123,7 @@ case "$subcommand" in
       exit 1
     fi
 
-    git worktree list
+    list_worktrees
     ;;
 
   a | add)
